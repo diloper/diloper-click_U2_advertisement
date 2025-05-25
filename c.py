@@ -8,7 +8,9 @@ import psutil
 import keyboard
 import threading
 import time
-
+import pyautogui
+width, height = pyautogui.size()
+print(width, height)
 
 
 
@@ -146,13 +148,14 @@ def screenshot(x1, y1, x2, y2):
     root.attributes('-alpha', 0)  # 0% 透明度
     root.update()  # 強制立即更新視窗狀態
     img = ImageGrab.grab(bbox=(x1, y1, x2, y2))
+    #img = ImageGrab.grab(bbox=(444, 1028, 501, 1067))
     # 全螢幕截圖
 
-    filename = f"screenshot_{x1}_{y1}_{width}x{height}.jpg"
+    filename = f"screenshot_{x1}_{y1}_{width}x{height}T.jpg"
     filepath = os.path.join(hostname, filename)
     img.save(filepath)
     screenshot = ImageGrab.grab()
-    e_filenametxt = filepath.replace(".jpg", "full.jpg")
+    e_filenametxt = filepath.replace("T.jpg", ".jpg")
     screenshot.save(e_filenametxt)
 # 邊界框中心點 x 座標（相對於圖片寬度的比例）
 # 邊界框中心點 y 座標（相對於圖片高度的比例）
@@ -193,7 +196,11 @@ if not os.path.exists(hostname):
     os.mkdir(hostname)  # 建立單層目錄[2][7]
 def caps_lock_changed(state):
     print("Caps Lock 狀態已變更:", "啟用" if state else "停用")
-    
+    global is_space_pressed
+    if state:
+        is_space_pressed = True
+    else:
+        is_space_pressed = False
 class CapsLockMonitor:
     def __init__(self, callback):
         self.callback = callback
