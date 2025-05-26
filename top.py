@@ -1,88 +1,152 @@
 import tkinter as tk
-import ctypes
 import threading
 import time
 import platform
+import ctypes
+from PIL import ImageGrab
+import os
+
+start_x, start_y = None, None
+is_space_pressed = False
 
 class CapsLockFullscreenApp:
     def __init__(self):
         self.root = tk.Tk()
 
-        # 1. 無標題列
         self.root.overrideredirect(True)
-        # 取得螢幕寬高
-        width = self.root.winfo_screenwidth()
-        height = self.root.winfo_screenheight()
-        # 2. 全螢幕
-        # 設定視窗大小與位置，覆蓋整個螢幕
-        self.root.geometry(f"{width}x{height}+0+0")
+        self.window_width = self.root.winfo_screenwidth()
+        self.window_height = self.root.winfo_screenheight()
+        self.root.geometry(f"{self.window_width}x{self.window_height}+0+0")
 
-        # 3. 背景黃色，透明度80%
         self.root.configure(bg="#FFFF00")  # 黃色
-        self.root.attributes("-alpha", 0.2)
+        self.root.attributes("-alpha", 0.1)  # 80% 透明度
 
-        # 4. 初始狀態
         self.is_capslock_on = False
-        # 綁定 Ctrl+C 結束程式
+        self.running = True
+
         self.root.bind_all('<Control-c>', self.exit_app)
         self.root.bind_all('<Control-C>', self.exit_app)
-        # 5. 持續監控 Caps Lock 狀態
+
+        # 綁定空白鍵按下與釋放
+        self.root.bind_all('<KeyPress-space>', self.space_pressed)
+        self.root.bind_all('<KeyRelease-space>', self.space_released)
+
+        # 綁定滑鼠事件
+        self.root.bind("<ButtonPress-1>", self.on_mouse_press)
+        self.root.bind("<ButtonRelease-1>", self.on_mouse_release)
+
         self.monitor_capslock()
+
     def exit_app(self, event=None):
         self.running = False
         self.root.destroy()
-        
+
+    def space_pressed(self, event=None):
+        global is_space_pressed
+        is_space_pressed = True
+
+    def space_released(self, event=None):
+        global is_space_pressed
+        is_space_pressed = False
+
     def get_capslock_state(self):
-        # Windows 下用 GetKeyState 0x14 判斷 Caps Lock
         if platform.system() == "Windows":
-            hllDll = ctypes.WinDLL ("User32.dll")
+            hllDll = ctypes.WinDLL("User32.dll")
             VK_CAPITAL = 0x14
             state = hllDll.GetKeyState(VK_CAPITAL)
             return state & 0x0001 != 0
         else:
-            # Linux/macOS 無內建簡單方法，回傳 False (可自行擴充)
             return False
 
     def update_window_state(self):
         if self.is_capslock_on:
-            # Caps Lock 開啟：視窗置頂，阻擋其他視窗操作
+            self.space_pressed()
             self.root.attributes("-topmost", True)
-            width = self.root.winfo_screenwidth()
-            height = self.root.winfo_screenheight()
-            self.root.geometry(f"{width}x{height}+0+0")
-            # 禁用其他視窗操作的模擬：將視窗設為全螢幕且置頂，且覆蓋整個螢幕
-            # Tkinter無法真正阻擋其他應用，這裡盡量做到置頂效果
+            self.root.geometry(f"{self.window_width}x{self.window_height}+0+0")
             self.root.focus_force()
+            
         else:
-            # Caps Lock 關閉：視窗置底，允許操作其他視窗
             self.root.attributes("-topmost", False)
-            # 將視窗放到最底層（Windows專用）
             if platform.system() == "Windows":
                 hwnd = ctypes.windll.user32.GetForegroundWindow()
                 HWND_BOTTOM = 1
                 SWP_NOSIZE = 0x0001
                 SWP_NOMOVE = 0x0002
                 SWP_NOACTIVATE = 0x0010
-                # ctypes.windll.user32.SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0,
-                                                  # SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)
-                # 將視窗移動到 (0,0)，大小改為 1x1，且不激活視窗
-                ctypes.windll.user32.SetWindowPos(hwnd,HWND_BOTTOM,0, 0, 1, 1,SWP_NOACTIVATE)
+                # 取得本視窗句柄，改用 FindWindow 或其他方法較準確
+                hwnd = ctypes.windll.user32.GetForegroundWindow()
+                ctypes.windll.user32.SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 1, 1, SWP_NOACTIVATE)
+                self.space_released()
 
     def monitor_capslock(self):
         def loop():
-            while True:
+            while self.running:
                 state = self.get_capslock_state()
                 if state != self.is_capslock_on:
                     self.is_capslock_on = state
                     self.update_window_state()
-                time.sleep(0.2)  # 每200毫秒檢查一次
+                time.sleep(0.2)
 
         t = threading.Thread(target=loop, daemon=True)
         t.start()
 
+    def on_mouse_press(self, event):
+        global start_x, start_y, is_space_pressed
+        if is_space_pressed:
+            start_x, start_y = event.x_root, event.y_root
+            print(f"滑鼠按下起點: ({start_x}, {start_y})")
+
+    def on_mouse_release(self, event):
+        global start_x, start_y, is_space_pressed
+        if is_space_pressed and start_x is not None and start_y is not None:
+            end_x, end_y = event.x_root, event.y_root
+            print(f"滑鼠釋放終點: ({end_x}, {end_y})")
+            self.screenshot(start_x, start_y, end_x, end_y)
+            start_x, start_y = None, None
+
+    def convert_to_yolo(self, x1, y1, x2, y2, image_width, image_height, window_width, window_height, filename):
+        e_x_center = ((x1 + x2) / 2) / window_width
+        e_y_center = ((y1 + y2) / 2) / window_height
+        e_width = image_width / window_width
+        e_height = image_height / window_height
+
+        yolo_line = f"0 {e_x_center:.6f} {e_y_center:.6f} {e_width:.6f} {e_height:.6f}"
+        e_filenametxt = filename.replace(".jpg", ".txt")
+
+        with open(e_filenametxt, "w") as f:
+            f.write(yolo_line)
+
+        return yolo_line
+
+    def screenshot(self, x1, y1, x2, y2):
+        global hostname
+        x1, x2 = sorted([x1, x2])
+        y1, y2 = sorted([y1, y2])
+        width = x2 - x1
+        height = y2 - y1
+
+        self.root.attributes('-alpha', 0)  # 完全透明，避免截圖時視窗遮擋
+        self.root.update()
+
+        img = ImageGrab.grab(bbox=(x1, y1, x2, y2))
+
+        if not os.path.exists(hostname):
+            os.makedirs(hostname)
+
+        filename = f"screenshot_{x1}_{y1}_{width}x{height}.jpg"
+        filepath = os.path.join(hostname, filename)
+        img.save(filepath)
+
+        # 轉換成 YOLO 格式座標
+        self.convert_to_yolo(x1, y1, x2, y2, width, height, self.window_width, self.window_height, filepath)
+
+        print(f"已截圖並儲存為 {filepath}")
+
+        self.root.attributes('-alpha', 0.1)  # 恢復透明度
+        self.root.update()
     def run(self):
         self.root.mainloop()
-
 if __name__ == "__main__":
+    hostname = os.getcwd()  # 或指定資料夾路徑
     app = CapsLockFullscreenApp()
     app.run()
