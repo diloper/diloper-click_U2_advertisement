@@ -136,8 +136,8 @@ class CapsLockFullscreenApp:
         self.root.attributes('-alpha', 0)  # 完全透明，避免截圖時視窗遮擋
         self.root.update()
 
-        img = ImageGrab.grab(bbox=(x1, y1, x2, y2))
-
+        # img = ImageGrab.grab(bbox=(x1, y1, x2, y2))
+        img = ImageGrab.grab()
         if not os.path.exists(hostname):
             os.makedirs(hostname)
 
