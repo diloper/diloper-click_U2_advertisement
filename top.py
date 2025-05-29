@@ -11,13 +11,21 @@ is_space_pressed = False
 
 class CapsLockFullscreenApp:
     def __init__(self):
+        # 在 Tkinter 主程式初始化前，呼叫 Windows API 讓你的程式成為 DPI-aware。
+        # 這樣 winfo_screenwidth() 和 winfo_screenheight() 就會回傳真實解析度：
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)  # Windows 8.1 以上
+        except AttributeError:
+            ctypes.windll.user32.SetProcessDPIAware()       # Windows 7/8
         self.root = tk.Tk()
 
         self.root.overrideredirect(True)
         self.window_width = self.root.winfo_screenwidth()
         self.window_height = self.root.winfo_screenheight()
-        self.root.geometry(f"{self.window_width}x{self.window_height}+0+0")
 
+
+        self.root.geometry(f"{self.window_width}x{self.window_height}+0+0")
+        print(f" ({self.window_width}, {self.window_height})")
         self.root.configure(bg="#FFFF00")  # 黃色
         self.root.attributes("-alpha", 0.1)  # 80% 透明度
 
