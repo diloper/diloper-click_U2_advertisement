@@ -5,14 +5,15 @@ import platform
 import ctypes
 from PIL import ImageGrab
 import os
-
+import socket
 start_x, start_y = None, None
 is_space_pressed = False
 
 class CapsLockFullscreenApp:
     def __init__(self):
         self.root = tk.Tk()
-
+        self.hostname = socket.gethostname()
+        print(f"主機名稱: {self.hostname}")
         self.root.overrideredirect(True)
         self.window_width = self.root.winfo_screenwidth()
         self.window_height = self.root.winfo_screenheight()
@@ -119,7 +120,7 @@ class CapsLockFullscreenApp:
         return yolo_line
 
     def screenshot(self, x1, y1, x2, y2):
-        global hostname
+
         x1, x2 = sorted([x1, x2])
         y1, y2 = sorted([y1, y2])
         width = x2 - x1
@@ -130,13 +131,15 @@ class CapsLockFullscreenApp:
 
         img = ImageGrab.grab(bbox=(x1, y1, x2, y2))
 
-        if not os.path.exists(hostname):
-            os.makedirs(hostname)
+        if not os.path.exists(self.hostname):
+            os.makedirs(self.hostname)
 
-        filename = f"screenshot_{x1}_{y1}_{width}x{height}.jpg"
-        filepath = os.path.join(hostname, filename)
+        filename = f"screenshot_{x1}_{y1}_{width}x{height}T.jpg"
+        filepath = os.path.join(self.hostname, filename)
         img.save(filepath)
-
+        screenshot = ImageGrab.grab()
+        e_filenametxt = filepath.replace("T.jpg", ".jpg")
+        screenshot.save(e_filenametxt)
         # 轉換成 YOLO 格式座標
         self.convert_to_yolo(x1, y1, x2, y2, width, height, self.window_width, self.window_height, filepath)
 
@@ -147,6 +150,6 @@ class CapsLockFullscreenApp:
     def run(self):
         self.root.mainloop()
 if __name__ == "__main__":
-    hostname = os.getcwd()  # 或指定資料夾路徑
+    # hostname = os.getcwd()  # 或指定資料夾路徑
     app = CapsLockFullscreenApp()
     app.run()
