@@ -140,8 +140,8 @@ class CapsLockFullscreenApp:
 
         # img = ImageGrab.grab(bbox=(x1, y1, x2, y2))
         img = ImageGrab.grab()
-        if not os.path.exists(hostname):
-            os.makedirs(hostname)
+        if not os.path.exists(self.hostname):
+            os.makedirs(self.hostname)
 
 
         filename = f"screenshot_{x1}_{y1}_{width}x{height}T.jpg"
