@@ -138,8 +138,8 @@ class CapsLockFullscreenApp:
         self.root.update()
 
 
-        # img = ImageGrab.grab(bbox=(x1, y1, x2, y2))
-        img = ImageGrab.grab()
+        img = ImageGrab.grab(bbox=(x1, y1, x2, y2))
+        # img = ImageGrab.grab()
         if not os.path.exists(self.hostname):
             os.makedirs(self.hostname)
 
@@ -151,7 +151,7 @@ class CapsLockFullscreenApp:
         e_filenametxt = filepath.replace("T.jpg", ".jpg")
         screenshot.save(e_filenametxt)
         # 轉換成 YOLO 格式座標
-        self.convert_to_yolo(x1, y1, x2, y2, width, height, self.window_width, self.window_height, filepath)
+        self.convert_to_yolo(x1, y1, x2, y2, width, height, self.window_width, self.window_height, e_filenametxt)
 
         print(f"已截圖並儲存為 {filepath}")
 
