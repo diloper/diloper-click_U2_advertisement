@@ -2,16 +2,20 @@ import time
 import pyautogui
 import numpy as np
 from ultralytics import YOLO
-from PIL import ImageGrab
+import mss
+# 引入 BezMouse 的 move 函式
+from bezmouse.mouse import move
 
 # 載入模型（請換成你的模型路徑）
 model = YOLO('best.pt')
-
 
 def is_mouse_at_position(target_pos, threshold=5):
     """判斷滑鼠是否已經在目標座標附近，threshold為容許誤差(像素)"""
     current_pos = pyautogui.position()
     return abs(current_pos[0] - target_pos[0]) <= threshold and abs(current_pos[1] - target_pos[1]) <= threshold
+
+
+
 def move_mouse_line(start, end, steps=30, delay=0.0001):
     """滑鼠從 start 移動到 end，分 steps 步驟，delay 秒間隔"""
     x1, y1 = start
@@ -26,10 +30,14 @@ def main():
     screen_width, screen_height = pyautogui.size()
     print(f"螢幕解析度: {screen_width}x{screen_height}")
 
+    sct = mss.mss()
+    monitor = sct.monitors[0]  # 取得全螢幕範圍
+
     while True:
-        # 擷取全螢幕畫面（PIL Image）
-        img = ImageGrab.grab()
-        img_np = np.array(img)[:, :, ::-1]  # PIL RGB轉BGR給YOLO
+        # 使用 mss 擷取全螢幕畫面，回傳 BGRA 格式的 raw pixels
+        sct_img = sct.grab(monitor)
+        # 轉成 numpy array，並將 BGRA 轉成 BGR（去掉 alpha 通道）
+        img_np = np.array(sct_img)[:, :, :3]
 
         # 進行偵測
         results = model(img_np)
@@ -49,21 +57,15 @@ def main():
 
                     # 將影像座標轉成螢幕座標（假設擷取全螢幕且解析度一致）
                     target_pos = (x_center, y_center)
-                    # current_pos = pyautogui.position()
-
-                    # print(f"偵測到 A，從 {current_pos} 移動到 {target_pos}")
 
                     if not is_mouse_at_position(target_pos):
                         current_pos = pyautogui.position()
-                        # print(f"偵測到 A，從 {current_pos} 移動到 {target_pos}")
                         move_mouse_line(current_pos, target_pos)
-                    # else:
-                        # print(f"滑鼠已在目標位置附近，跳過移動")
 
                     # 偵測到一個就跳出本次迴圈（可依需求調整）
                     break
 
-        # 每三秒偵測一次
+        # 每五秒偵測一次
         time.sleep(5)
 
 if __name__ == '__main__':
