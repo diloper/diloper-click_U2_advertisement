@@ -3,8 +3,8 @@ import pyautogui
 import numpy as np
 from ultralytics import YOLO
 import mss
-# 引入 BezMouse 的 move 函式
-from bezmouse.mouse import move
+from pyHM import mouse
+
 
 # 載入模型（請換成你的模型路徑）
 model = YOLO('best.pt')
@@ -13,7 +13,6 @@ def is_mouse_at_position(target_pos, threshold=5):
     """判斷滑鼠是否已經在目標座標附近，threshold為容許誤差(像素)"""
     current_pos = pyautogui.position()
     return abs(current_pos[0] - target_pos[0]) <= threshold and abs(current_pos[1] - target_pos[1]) <= threshold
-
 
 
 def move_mouse_line(start, end, steps=30, delay=0.0001):
@@ -39,8 +38,8 @@ def main():
         # 轉成 numpy array，並將 BGRA 轉成 BGR（去掉 alpha 通道）
         img_np = np.array(sct_img)[:, :, :3]
 
-        # 進行偵測
-        results = model(img_np)
+        # 進行偵測， verbose=False抑制 Ultralytics YOLO 的內部除錯訊息輸出
+        results = model(img_np, verbose=False)
 
         # 遍歷所有預測框
         for result in results:
@@ -59,8 +58,8 @@ def main():
                     target_pos = (x_center, y_center)
 
                     if not is_mouse_at_position(target_pos):
-                        current_pos = pyautogui.position()
-                        move_mouse_line(current_pos, target_pos)
+                        # 移動滑鼠到 (x, y)，模擬人類移動
+                        mouse.move(x_center, y_center, multiplier=1)  # multiplier 控制速度，數字越大越慢
 
                     # 偵測到一個就跳出本次迴圈（可依需求調整）
                     break
