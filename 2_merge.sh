@@ -1,6 +1,7 @@
 #!/bin/bash
 
-folder="./WINDOWS-VHV9I1A/chtlogin110/"  # 指定目錄，這裡用當前目錄
+# folder="./WINDOWS-VHV9I1A/CHTVS90/"   # 指定目錄，這裡用當前目錄
+folder=$1
 find "$folder" -type f \( -name "G*.jpg" -o -name "G*.txt" \) -exec rm -f {} \;
 # 遍歷該目錄下所有 .txt 檔案
 for file in "$folder"/*.txt; do
