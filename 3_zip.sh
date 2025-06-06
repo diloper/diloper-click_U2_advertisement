@@ -1,3 +1,4 @@
+#!/bin/bash
 folder1="./images"
 mkdir -p "$folder1"  # 確保 train 資料夾存在
 # 刪除 train 資料夾中以 G 開頭的 jpg 或 txt 檔案
