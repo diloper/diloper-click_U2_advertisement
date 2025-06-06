@@ -1,4 +1,6 @@
-folder="./WINDOWS-VHV9I1A/CHTVS90/"
+#!/bin/bash
+
+folder="./WINDOWS-VHV9I1A/CHTVS80/"
 
 # 建立或清空合併檔案
 > "$folder"/merged_file.txt
