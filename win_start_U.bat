@@ -1,0 +1,1 @@
+Powershell.exe -ExecutionPolicy RemoteSigned -File "C:\Users\User\Train-and-Deploy-YOLO-Models\monitor_chrome.ps1"
