@@ -10,6 +10,18 @@ from pyHM import mouse
 import ctypes
 from collections import OrderedDict
 import sys
+import traceback
+import signal
+import threading
+
+
+stop_event = threading.Event()
+def signal_handler(sig, frame):
+    print("收到中斷訊號，準備結束程式...")
+    stop()
+    
+def stop():
+    stop_event.set()
 
 def save_variables_to_txt(debug_folder, variables_dict):
     # 取得當天日期，格式 YYYYMMDD
@@ -63,7 +75,10 @@ def is_mouse_at_position(target_pos, threshold=5):
     current_pos = pyautogui.position()
     return abs(current_pos[0] - target_pos[0]) <= threshold and abs(current_pos[1] - target_pos[1]) <= threshold
 
+signal.signal(signal.SIGINT, signal_handler)
+signal.signal(signal.SIGTERM, signal_handler)
 def main():
+
     no_youtube_filter = "D" in sys.argv  # 判斷啟動參數是否包含 "D"
     hostname = get_hostname()
     debug_folder = os.path.join(hostname, 'debug')
@@ -86,82 +101,84 @@ def main():
 
     with mss.mss() as sct:
         monitor = sct.monitors[0]  # 全螢幕
+        try:
+            while not stop_event.is_set():
+                
+                    if not no_youtube_filter:
+                        title = get_active_window_title()
+                        if "YouTube" not in title:
+                            time.sleep(1)
+                            continue
 
-        while True:
-            try:
-                if not no_youtube_filter:
-                    title = get_active_window_title()
-                    if "YouTube" not in title:
-                        time.sleep(1)
-                        continue
+                    sct_img = sct.grab(monitor)
+                    img_np = np.array(sct_img)[:, :, :3]  # 去除 alpha 通道，BGR 格式
 
-                sct_img = sct.grab(monitor)
-                img_np = np.array(sct_img)[:, :, :3]  # 去除 alpha 通道，BGR 格式
+                    results = model(img_np, verbose=False)
 
-                results = model(img_np, verbose=False)
+                    for result in results:
+                        boxes = result.boxes
+                        xyxy = boxes.xyxy.cpu().numpy()
+                        cls_ids = boxes.cls.cpu().numpy()
+                        confs = boxes.conf.cpu().numpy()
 
-                for result in results:
-                    boxes = result.boxes
-                    xyxy = boxes.xyxy.cpu().numpy()
-                    cls_ids = boxes.cls.cpu().numpy()
-                    confs = boxes.conf.cpu().numpy()
+                        detected_class_names = [model.names[int(cid)] for cid in cls_ids]
 
-                    detected_class_names = [model.names[int(cid)] for cid in cls_ids]
+                        if all(tc in detected_class_names for tc in target_classes):
+                            print(f"同時偵測到 {target_classes}，開始執行後續動作")
+                            timestamp = time.strftime("%Y%m%d_%H%M%S")
+                            img_path = os.path.join(debug_folder, f"{timestamp}.jpg")
+                            txt_path = os.path.join(debug_folder, f"{timestamp}.txt")
+                            mss.tools.to_png(sct_img.rgb, sct_img.size, output=img_path)
 
-                    if all(tc in detected_class_names for tc in target_classes):
-                        print(f"同時偵測到 {target_classes}，開始執行後續動作")
-                        timestamp = time.strftime("%Y%m%d_%H%M%S")
-                        img_path = os.path.join(debug_folder, f"{timestamp}.jpg")
-                        txt_path = os.path.join(debug_folder, f"{timestamp}.txt")
-                        mss.tools.to_png(sct_img.rgb, sct_img.size, output=img_path)
+                            save_variables_to_txt(debug_folder, {
+                                "xyxy": xyxy.tolist(),
+                                "target_classes": target_classes,
+                                "img_path": img_path,
+                                "txt_path": txt_path
+                            })
 
-                        save_variables_to_txt(debug_folder, {
-                            "xyxy": xyxy.tolist(),
-                            "target_classes": target_classes,
-                            "img_path": img_path,
-                            "txt_path": txt_path
-                        })
+                            for i in range(len(xyxy)):
+                                class_id = int(cls_ids[i])
+                                class_name = model.names[class_id]
+                                confidence = confs[i]
+                                if confidence > 0.7:
+                                    xmin, ymin, xmax, ymax = xyxy[i]
+                                    x_center = (xmin + xmax) / 2
+                                    y_center = (ymin + ymax) / 2
 
-                        for i in range(len(xyxy)):
-                            class_id = int(cls_ids[i])
-                            class_name = model.names[class_id]
-                            confidence = confs[i]
-                            if confidence > 0.7:
-                                xmin, ymin, xmax, ymax = xyxy[i]
-                                x_center = (xmin + xmax) / 2
-                                y_center = (ymin + ymax) / 2
+                                    save_yolo_txt(txt_path, class_id, (xmin, ymin, xmax, ymax), screen_width, screen_height)
 
-                                save_yolo_txt(txt_path, class_id, (xmin, ymin, xmax, ymax), screen_width, screen_height)
+                                    # print(f"class_name___{class_name}, confidence____ {confidence}")
+                                    save_variables_to_txt(debug_folder, {
+                                        "class_name": class_name,
+                                        "confidence": confidence,
+                                        "xmin": xmin,
+                                        "ymin": ymin,
+                                        "xmax": xmax,
+                                        "ymax": ymax,
+                                        "x_center": x_center,
+                                        "y_center": y_center,
+                                        "screen_width": screen_width,
+                                        "screen_height": screen_height
+                                    })
 
-                                # print(f"class_name___{class_name}, confidence____ {confidence}")
-                                save_variables_to_txt(debug_folder, {
-                                    "class_name": class_name,
-                                    "confidence": confidence,
-                                    "xmin": xmin,
-                                    "ymin": ymin,
-                                    "xmax": xmax,
-                                    "ymax": ymax,
-                                    "x_center": x_center,
-                                    "y_center": y_center,
-                                    "screen_width": screen_width,
-                                    "screen_height": screen_height
-                                })
+                                    if class_name == 'MMs_peanut':
+                                        target_pos = (x_center, y_center)
+                                        if not is_mouse_at_position(target_pos):
+                                            mouse.move(x_center, y_center, multiplier=1)
+                                        pyautogui.click()
 
-                                if class_name == 'MMs_peanut':
-                                    target_pos = (x_center, y_center)
-                                    if not is_mouse_at_position(target_pos):
-                                        mouse.move(x_center, y_center, multiplier=1)
-                                    pyautogui.click()
+                    time.sleep(1)
 
-                time.sleep(1)
+        except Exception as e:
+            # 取得完整錯誤堆疊訊息
+            error_msg = traceback.format_exc()
+            print("發生錯誤，已記錄至 log：", error_msg)
+            save_variables_to_txt(debug_folder, {"error": error_msg})
 
-            except Exception as e:
-                # 取得完整錯誤堆疊訊息
-                error_msg = traceback.format_exc()
-                print("發生錯誤，已記錄至 log：", error_msg)
-                save_variables_to_txt(debug_folder, {"error": error_msg})
-                # 視需求可選擇是否繼續迴圈或中斷
-                time.sleep(5)  # 錯誤後暫停一會兒再繼續
+        finally:
+            stop()
+            print("程式結束")
 
 if __name__ == '__main__':
     main()
