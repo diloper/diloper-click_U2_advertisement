@@ -5,22 +5,27 @@ import threading
 from pynput import keyboard, mouse
 import time
 
-events = []
 stop_flag = False
 start_time = None
+log_file_path = 'input_events.log'
+
+# 寫入事件到檔案（即時寫入並 flush）
+def log_event(timestamp, event_type, event_data):
+    with open(log_file_path, 'a', encoding='utf-8') as f:
+        f.write(f'{timestamp:.6f}\t{event_type}\t{event_data}\n')
+        f.flush()
 
 def on_key_press(key):
-    global stop_flag
     timestamp = time.perf_counter() - start_time
     try:
-        events.append((timestamp, 'key_press', str(key.char)))
+        log_event(timestamp, 'key_press', str(key.char))
     except AttributeError:
-        events.append((timestamp, 'key_press', str(key)))
+        log_event(timestamp, 'key_press', str(key))
 
 def on_key_release(key):
     global stop_flag
     timestamp = time.perf_counter() - start_time
-    events.append((timestamp, 'key_release', str(key)))
+    log_event(timestamp, 'key_release', str(key))
     if key == keyboard.Key.esc:
         stop_flag = True
         return False
@@ -28,11 +33,21 @@ def on_key_release(key):
 def on_click(x, y, button, pressed):
     timestamp = time.perf_counter() - start_time
     action = 'mouse_down' if pressed else 'mouse_up'
-    events.append((timestamp, action, f'{button} at ({x},{y})'))
+    log_event(timestamp, action, f'{button} at ({x},{y})')
+
+def on_move(x, y):
+    # 若需記錄滑鼠移動，可取消註解以下兩行
+    # timestamp = time.perf_counter() - start_time
+    # log_event(timestamp, 'mouse_move', f'({x},{y})')
+    pass
+
+def on_scroll(x, y, dx, dy):
+    timestamp = time.perf_counter() - start_time
+    log_event(timestamp, 'mouse_scroll', f'dx={dx}, dy={dy} at ({x},{y})')
 
 def start_listeners():
     with keyboard.Listener(on_press=on_key_press, on_release=on_key_release) as kl, \
-         mouse.Listener(on_click=on_click) as ml:
+         mouse.Listener(on_click=on_click, on_move=on_move, on_scroll=on_scroll) as ml:
         kl.join()
         ml.join()
 
@@ -63,13 +78,11 @@ def screen_record():
 if __name__ == '__main__':
     start_time = time.perf_counter()
 
+    # 執行緒啟動鍵鼠監聽
     listener_thread = threading.Thread(target=start_listeners, daemon=True)
     listener_thread.start()
 
+    # 主執行緒執行螢幕錄影
     screen_record()
 
-    with open('input_events.log', 'w', encoding='utf-8') as f:
-        for ts, etype, edata in events:
-            f.write(f'{ts:.6f}\t{etype}\t{edata}\n')
-
-    print('錄影與事件捕捉完成，檔案已儲存。')
+    print('錄影與事件捕捉完成，檔案已即時寫入。')
