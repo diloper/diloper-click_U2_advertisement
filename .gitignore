@@ -1,1 +1,77 @@
+# Machine-specific directories
 DESKTOP-LOGLG/
+LAPTOP-*/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+*.whl
+
+# Virtual Environment
+venv/
+env/
+ENV/
+.venv
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb_checkpoints/
+
+# YOLO Model Files
+*.pt
+*.pth
+*.weights
+*.onnx
+my_model.pt
+
+# Training Data (uncomment if you want to exclude)
+# images/
+# labels/
+# datasets/
+# data/
+# *.jpg
+# *.jpeg
+# *.png
+
+# Training Outputs
+runs/
+output/
+results/
+weights/
+checkpoints/
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Temporary files
+*.tmp
+*.bak
+*.log
+*.cache
+
+# Project specific directories
+Youtube/
+YoutubeFull/
+
+# Configuration files with sensitive data (uncomment if needed)
+# config.json
+# import.json
