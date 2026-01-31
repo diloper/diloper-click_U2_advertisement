@@ -1,3 +1,17 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+滑鼠自動控制與 YOLO 物件偵測程式
+
+功能說明：
+1. 使用 YOLO 模型偵測螢幕上的特定物件
+2. 當同時偵測到目標類別時，自動移動滑鼠並點擊
+3. 記錄偵測結果和相關變數到文字檔
+4. 支援中斷訊號處理
+
+作者：Train-and-Deploy-YOLO-Models
+"""
+
 import time
 import os
 import socket
@@ -13,17 +27,29 @@ import sys
 import traceback
 import signal
 import threading
+import json
 
 
+# 全局停止事件，用於安全地終止程式
 stop_event = threading.Event()
+
 def signal_handler(sig, frame):
+    """處理中斷訊號（如 Ctrl+C）的函數"""
     print("收到中斷訊號，準備結束程式...")
     stop()
     
 def stop():
+    """設定停止事件，通知主迴圈結束"""
     stop_event.set()
 
 def save_variables_to_txt(debug_folder, variables_dict):
+    """
+    將變數字典儲存到文字檔案
+    
+    參數：
+        debug_folder: 儲存檔案的目錄路徑
+        variables_dict: 要儲存的變數字典
+    """
     # 取得當天日期，格式 YYYYMMDD
     date_str = time.strftime("%Y%m%d")
     txt_path = os.path.join(debug_folder, f"{date_str}.txt")
@@ -40,6 +66,12 @@ def save_variables_to_txt(debug_folder, variables_dict):
         f.write("\n")  # 每次寫入後空一行方便閱讀
 
 def get_active_window_title():
+    """
+    取得當前活動視窗的標題
+    
+    返回：
+        str: 視窗標題文字
+    """
     user32 = ctypes.windll.user32
     hwnd = user32.GetForegroundWindow()
     length = user32.GetWindowTextLengthW(hwnd)
@@ -47,19 +79,145 @@ def get_active_window_title():
     user32.GetWindowTextW(hwnd, buff, length + 1)
     return buff.value
 
-# 載入模型（請換成你的模型路徑）
+# 載入 YOLO 模型（請確保模型檔案路徑正確）
 model = YOLO('my_model.pt')
 
 def get_hostname():
-    """取得本機名稱"""
+    """
+    取得本機名稱
+    
+    返回：
+        str: 電腦主機名稱
+    """
     return socket.gethostname()
+
+def load_config(config_path='config.json'):
+    """
+    載入配置檔案
+    
+    參數：
+        config_path: 配置檔案路徑
+    
+    返回：
+        dict: 配置字典
+    """
+    try:
+        with open(config_path, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except FileNotFoundError:
+        print(f"警告：找不到配置檔案 {config_path}，使用預設配置")
+        return get_default_config()
+    except json.JSONDecodeError as e:
+        print(f"錯誤：配置檔案格式錯誤 - {e}")
+        return get_default_config()
+
+def get_default_config():
+    """
+    返回預設配置
+    
+    返回：
+        dict: 預設配置字典
+    """
+    return {
+        "model": {"path": "my_model.pt", "confidence_threshold": 0.7},
+        "window_filter": {"enabled": True, "title_contains": "YouTube"},
+        "target_classes": ["MMs_peanut", "airheads"],
+        "actions": {
+            "MMs_peanut": {"action_type": "click", "move_mouse": True, "save_screenshot": True}
+        },
+        "detection": {"require_all_classes": True},
+        "timing": {"scan_interval": 1.0, "mouse_move_duration": 0},
+        "output": {"debug_folder_name": "debug", "save_yolo_format": True, "save_variables_log": True}
+    }
+
+def should_process_window(config):
+    """
+    檢查是否應該處理當前視窗
+    
+    參數：
+        config: 配置字典
+    
+    返回：
+        bool: 如果應該處理則返回 True
+    """
+    window_filter = config.get('window_filter', {})
+    if not window_filter.get('enabled', True):
+        return True
+    
+    title = get_active_window_title()
+    title_contains = window_filter.get('title_contains', '')
+    return title_contains in title
+
+def check_all_classes_detected(detected_names, target_classes):
+    """
+    檢查是否偵測到所有目標類別
+    
+    參數：
+        detected_names: 已偵測到的類別名稱列表
+        target_classes: 目標類別列表
+    
+    返回：
+        bool: 如果偵測到所有目標類別則返回 True
+    """
+    return all(tc in detected_names for tc in target_classes)
+
+def execute_action(config, class_name, x_center, y_center, sct_img, img_path):
+    """
+    根據配置執行對應的動作
+    
+    參數：
+        config: 配置字典
+        class_name: 類別名稱
+        x_center: 中心點 x 座標
+        y_center: 中心點 y 座標
+        sct_img: 螢幕截圖物件
+        img_path: 圖片儲存路徑
+    
+    返回：
+        bool: 是否執行了動作
+    """
+    actions = config.get('actions', {})
+    action_config = actions.get(class_name, {})
+    
+    action_type = action_config.get('action_type', 'none')
+    if action_type == 'none':
+        return False
+    
+    # 移動滑鼠
+    if action_config.get('move_mouse', False):
+        target_pos = (x_center, y_center)
+        if not is_mouse_at_position(target_pos):
+            move_duration = config.get('timing', {}).get('mouse_move_duration', 0)
+            pyautogui.moveTo(x_center, y_center, duration=move_duration)
+    
+    # 點擊
+    if action_type == 'click':
+        pyautogui.click()
+    
+    # 儲存截圖
+    if action_config.get('save_screenshot', False):
+        mss.tools.to_png(sct_img.rgb, sct_img.size, output=img_path)
+    
+    return True
 
 
 
 
 def save_yolo_txt(file_path, class_id, bbox, img_width, img_height):
-    """將邊界框轉成 YOLO 格式並寫入 txt，檔案存在則追加，不存在則新建"""
+    """
+    將邊界框轉換成 YOLO 格式並寫入 txt 檔案
+    
+    參數：
+        file_path: 輸出檔案路徑
+        class_id: 類別 ID
+        bbox: 邊界框座標 (xmin, ymin, xmax, ymax)
+        img_width: 圖片寬度
+        img_height: 圖片高度
+    
+    YOLO 格式：class_id x_center y_center width height（相對座標 0-1）
+    """
     xmin, ymin, xmax, ymax = bbox
+    # 計算相對於圖片尺寸的中心點和寬高
     x_center = ((xmin + xmax) / 2) / img_width
     y_center = ((ymin + ymax) / 2) / img_height
     width = (xmax - xmin) / img_width
@@ -71,31 +229,69 @@ def save_yolo_txt(file_path, class_id, bbox, img_width, img_height):
 
 
 def is_mouse_at_position(target_pos, threshold=5):
-    """判斷滑鼠是否已經在目標座標附近"""
+    """
+    判斷滑鼠是否已經在目標座標附近
+    
+    參數：
+        target_pos: 目標位置座標 (x, y)
+        threshold: 允許的誤差範圍（像素）
+    
+    返回：
+        bool: 如果滑鼠在目標位置附近則返回 True
+    """
     current_pos = pyautogui.position()
     return abs(current_pos[0] - target_pos[0]) <= threshold and abs(current_pos[1] - target_pos[1]) <= threshold
 
+# 註冊訊號處理器，處理 Ctrl+C 和終止訊號
 signal.signal(signal.SIGINT, signal_handler)
 signal.signal(signal.SIGTERM, signal_handler)
-def main():
 
-    no_youtube_filter = "D" in sys.argv  # 判斷啟動參數是否包含 "D"
+def main():
+    """
+    主程式函數
+    
+    功能：
+    1. 載入配置檔案
+    2. 初始化環境和參數
+    3. 使用 YOLO 模型持續偵測螢幕
+    4. 根據配置執行對應動作
+    5. 記錄所有偵測結果和相關資訊
+    """
+    # 載入配置
+    config = load_config()
+    
+    # 命令列參數可覆寫視窗過濾設定
+    if "D" in sys.argv:
+        config['window_filter']['enabled'] = False
+    
+    # 取得主機名稱並建立除錯資料夾
     hostname = get_hostname()
-    debug_folder = os.path.join(hostname, 'debug')
+    debug_folder_name = config.get('output', {}).get('debug_folder_name', 'debug')
+    debug_folder = os.path.join(hostname, debug_folder_name)
     os.makedirs(debug_folder, exist_ok=True)
 
+    # 取得螢幕解析度
     screen_width, screen_height = pyautogui.size()
     print(f"螢幕解析度: {screen_width}x{screen_height}")
     print(f"檔案將存放於: {debug_folder}")
+    
+    # 從配置獲取目標類別
+    target_classes = config.get('target_classes', [])
+    confidence_threshold = config.get('model', {}).get('confidence_threshold', 0.7)
+    scan_interval = config.get('timing', {}).get('scan_interval', 1.0)
+    require_all_classes = config.get('detection', {}).get('require_all_classes', True)
+    
+    print(f"目標類別: {target_classes}")
+    print(f"信心度閾值: {confidence_threshold}")
+    print(f"視窗過濾: {config.get('window_filter', {}).get('enabled', True)}")
 
-    target_classes = ['MMs_peanut', 'airheads']
     variables_to_log = {
-        "no_youtube_filter": no_youtube_filter,
         "hostname": hostname,
         "debug_folder": debug_folder,
         "screen_width": screen_width,
         "screen_height": screen_height,
-        "target_classes": target_classes
+        "target_classes": target_classes,
+        "config": config
     }
     save_variables_to_txt(debug_folder, variables_to_log)
 
@@ -103,72 +299,84 @@ def main():
         monitor = sct.monitors[0]  # 全螢幕
         try:
             while not stop_event.is_set():
-                
-                    if not no_youtube_filter:
-                        title = get_active_window_title()
-                        if "YouTube" not in title:
-                            time.sleep(1)
+                # 檢查視窗過濾條件
+                if not should_process_window(config):
+                    time.sleep(scan_interval)
+                    continue
+
+                # 擷取螢幕
+                sct_img = sct.grab(monitor)
+                img_np = np.array(sct_img)[:, :, :3]  # 去除 alpha 通道，BGR 格式
+
+                # 執行 YOLO 偵測
+                results = model(img_np, verbose=False)
+
+                for result in results:
+                    boxes = result.boxes
+                    xyxy = boxes.xyxy.cpu().numpy()
+                    cls_ids = boxes.cls.cpu().numpy()
+                    confs = boxes.conf.cpu().numpy()
+
+                    detected_class_names = [model.names[int(cid)] for cid in cls_ids]
+
+                    # 檢查是否需要偵測所有類別
+                    if require_all_classes:
+                        if not check_all_classes_detected(detected_class_names, target_classes):
                             continue
+                        print(f"同時偵測到所有目標類別 {target_classes}，開始執行後續動作")
 
-                    sct_img = sct.grab(monitor)
-                    img_np = np.array(sct_img)[:, :, :3]  # 去除 alpha 通道，BGR 格式
-
-                    results = model(img_np, verbose=False)
-
-                    for result in results:
-                        boxes = result.boxes
-                        xyxy = boxes.xyxy.cpu().numpy()
-                        cls_ids = boxes.cls.cpu().numpy()
-                        confs = boxes.conf.cpu().numpy()
-
-                        detected_class_names = [model.names[int(cid)] for cid in cls_ids]
-
-                        if all(tc in detected_class_names for tc in target_classes):
-                            print(f"同時偵測到 {target_classes}，開始執行後續動作")
-                            timestamp = time.strftime("%Y%m%d_%H%M%S")
-                            img_path = os.path.join(debug_folder, f"{timestamp}.jpg")
-                            txt_path = os.path.join(debug_folder, f"{timestamp}.txt")
-                            mss.tools.to_png(sct_img.rgb, sct_img.size, output=img_path)
-
+                    # 處理每個偵測結果
+                    for i in range(len(xyxy)):
+                        class_id = int(cls_ids[i])
+                        class_name = model.names[class_id]
+                        confidence = confs[i]
+                        
+                        # 檢查信心度閾值
+                        if confidence <= confidence_threshold:
+                            continue
+                        
+                        # 計算邊界框資訊
+                        xmin, ymin, xmax, ymax = xyxy[i]
+                        x_center = (xmin + xmax) / 2
+                        y_center = (ymin + ymax) / 2
+                        timestamp = time.strftime("%Y%m%d_%H%M%S")
+                        img_path = os.path.join(debug_folder, f"{timestamp}.jpg")
+                        txt_path = os.path.join(debug_folder, f"{timestamp}.txt")
+                        
+                        # 儲存 YOLO 格式標註
+                        if config.get('output', {}).get('save_yolo_format', True):
+                            save_yolo_txt(txt_path, class_id, (xmin, ymin, xmax, ymax), screen_width, screen_height)
+                        
+                        # 記錄偵測變數
+                        if config.get('output', {}).get('save_variables_log', True):
                             save_variables_to_txt(debug_folder, {
+                                "class_name": class_name,
+                                "confidence": float(confidence),
+                                "xmin": float(xmin),
+                                "ymin": float(ymin),
+                                "xmax": float(xmax),
+                                "ymax": float(ymax),
+                                "x_center": float(x_center),
+                                "y_center": float(y_center),
+                                "screen_width": screen_width,
+                                "screen_height": screen_height
+                            })
+                        
+                        # 執行對應動作
+                        action_executed = execute_action(config, class_name, x_center, y_center, sct_img, img_path)
+                        
+                        # 記錄動作結果
+                        if action_executed:
+                            save_variables_to_txt(debug_folder, {
+                                "action_executed": True,
+                                "class_name": class_name,
                                 "xyxy": xyxy.tolist(),
                                 "target_classes": target_classes,
                                 "img_path": img_path,
                                 "txt_path": txt_path
                             })
 
-                            for i in range(len(xyxy)):
-                                class_id = int(cls_ids[i])
-                                class_name = model.names[class_id]
-                                confidence = confs[i]
-                                if confidence > 0.7:
-                                    xmin, ymin, xmax, ymax = xyxy[i]
-                                    x_center = (xmin + xmax) / 2
-                                    y_center = (ymin + ymax) / 2
-
-                                    save_yolo_txt(txt_path, class_id, (xmin, ymin, xmax, ymax), screen_width, screen_height)
-
-                                    # print(f"class_name___{class_name}, confidence____ {confidence}")
-                                    save_variables_to_txt(debug_folder, {
-                                        "class_name": class_name,
-                                        "confidence": confidence,
-                                        "xmin": xmin,
-                                        "ymin": ymin,
-                                        "xmax": xmax,
-                                        "ymax": ymax,
-                                        "x_center": x_center,
-                                        "y_center": y_center,
-                                        "screen_width": screen_width,
-                                        "screen_height": screen_height
-                                    })
-
-                                    if class_name == 'MMs_peanut':
-                                        target_pos = (x_center, y_center)
-                                        if not is_mouse_at_position(target_pos):
-                                            mouse.move(x_center, y_center, multiplier=1)
-                                        pyautogui.click()
-
-                    time.sleep(1)
+                time.sleep(scan_interval)
 
         except Exception as e:
             # 取得完整錯誤堆疊訊息
