@@ -1,0 +1,44 @@
+{
+  "model": {
+    "path": "my_model.pt",
+    "confidence_threshold": 0.7
+  },
+  "window_filter": {
+    "enabled": true,
+    "title_contains": "YouTube",
+    "description": "只在包含此文字的視窗標題時執行偵測"
+  },
+  "target_classes": [
+    "MMs_peanut",
+    "airheads"
+  ],
+  "actions": {
+    "MMs_peanut": {
+      "action_type": "click",
+      "move_mouse": true,
+      "save_screenshot": true,
+      "description": "偵測到此類別時自動移動滑鼠並點擊"
+    },
+    "airheads": {
+      "action_type": "none",
+      "move_mouse": false,
+      "save_screenshot": false,
+      "description": "偵測到此類別但不執行動作"
+    }
+  },
+  "detection": {
+    "require_all_classes": true,
+    "description": "是否要求同時偵測到所有目標類別才執行動作"
+  },
+  "timing": {
+    "scan_interval": 1.0,
+    "mouse_move_duration": 0,
+    "description": "掃描間隔秒數和滑鼠移動持續時間"
+  },
+  "output": {
+    "debug_folder_name": "debug",
+    "save_yolo_format": true,
+    "save_variables_log": true,
+    "description": "輸出設定，包含除錯資料夾名稱和記錄選項"
+  }
+}
