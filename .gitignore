@@ -75,3 +75,5 @@ YoutubeFull/
 # Configuration files with sensitive data (uncomment if needed)
 # config.json
 # import.json
+*.jpg
+*.txt
