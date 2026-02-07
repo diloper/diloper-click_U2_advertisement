@@ -13,15 +13,15 @@ while ($true) {
 
     if ($chromeRunning -and -not $pythonProcess) {
         # Chrome 有執行且 Python 尚未啟動，啟動 Python 腳本
-        Write-Host "Chrome opened ，start U-tool"
+        Write-Host "Chrome opened start U-tool"
         $pythonProcess = Start-Process -FilePath $condaPython -ArgumentList $pythonScript -PassThru
     }
     elseif (-not $chromeRunning -and $pythonProcess) {
         # Chrome 已關閉且 Python 腳本仍在執行，終止 Python 腳本
-        Write-Host "Chrome closed，stop  U-tool"
+        Write-Host "Chrome closed stop  U-tool"
         Stop-Process -Id $pythonProcess.Id -Force
         $pythonProcess = $null
     }
 
-    Start-Sleep -Seconds 2
+    Start-Sleep -Seconds 1
 }

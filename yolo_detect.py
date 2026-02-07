@@ -1,3 +1,20 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+YOLO 物件偵測通用腳本
+
+功能說明：
+1. 支援多種輸入來源：圖片、資料夾、影片、USB 攝影機、Picamera
+2. 使用 Ultralytics YOLO 進行物件偵測
+3. 即時顯示偵測結果並標註信心度
+4. 支援錄影功能
+5. 計算並顯示平均 FPS
+6. 提供互動式控制（暫停、截圖、退出）
+
+作者：EJ Technology Consultants
+修改：Train-and-Deploy-YOLO-Models
+"""
+
 import os
 import sys
 import argparse
@@ -8,20 +25,20 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
-# Define and parse user input arguments
+# 定義並解析使用者輸入參數
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--model', help='Path to YOLO model file (example: "runs/detect/train/weights/best.pt")',
+parser.add_argument('--model', help='YOLO 模型檔案路徑 (範例: "runs/detect/train/weights/best.pt")',
                     required=True)
-parser.add_argument('--source', help='Image source, can be image file ("test.jpg"), \
-                    image folder ("test_dir"), video file ("testvid.mp4"), index of USB camera ("usb0"), or index of Picamera ("picamera0")', 
+parser.add_argument('--source', help='圖片來源，可以是圖片檔案 ("test.jpg")、\
+                    圖片資料夾 ("test_dir")、影片檔案 ("testvid.mp4")、USB 攝影機索引 ("usb0")、或 Picamera 索引 ("picamera0")', 
                     required=True)
-parser.add_argument('--thresh', help='Minimum confidence threshold for displaying detected objects (example: "0.4")',
+parser.add_argument('--thresh', help='顯示偵測物件的最低信心度閾值 (範例: "0.4")',
                     default=0.5)
-parser.add_argument('--resolution', help='Resolution in WxH to display inference results at (example: "640x480"), \
-                    otherwise, match source resolution',
+parser.add_argument('--resolution', help='顯示推論結果的解析度 WxH (範例: "640x480")，\
+                    否則將匹配來源解析度',
                     default=None)
-parser.add_argument('--record', help='Record results from video or webcam and save it as "demo1.avi". Must specify --resolution argument to record.',
+parser.add_argument('--record', help='錄製影片或攝影機的結果並存為 "demo1.avi"。必須指定 --resolution 參數才能錄製。',
                     action='store_true')
 
 args = parser.parse_args()

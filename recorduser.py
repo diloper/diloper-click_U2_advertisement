@@ -1,3 +1,18 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+螢幕錄影與事件記錄工具
+
+功能說明：
+1. 錄製螢幕畫面為 MP4 視頻
+2. 記錄所有鍵盤事件（按下和釋放）
+3. 記錄所有滑鼠事件（點擊、移動、滾輪）
+4. 將事件和時間戳即時寫入記錄檔
+5. 按 ESC 鍵停止錄影
+
+作者：Train-and-Deploy-YOLO-Models
+"""
+
 import cv2
 import numpy as np
 import mss
@@ -5,15 +20,23 @@ import threading
 from pynput import keyboard, mouse
 import time
 
-stop_flag = False
-start_time = None
-log_file_path = 'input_events.log'
+# 全局變數
+stop_flag = False  # 停止標記
+start_time = None  # 錄影開始時間
+log_file_path = 'input_events.log'  # 事件記錄檔路徑
 
-# 寫入事件到檔案（即時寫入並 flush）
 def log_event(timestamp, event_type, event_data):
+    """
+    寫入事件到檔案（即時寫入並 flush）
+    
+    參數：
+        timestamp: 時間戳（相對於開始時間）
+        event_type: 事件類型（如 key_press, mouse_down 等）
+        event_data: 事件數據（如按鍵名稱、滑鼠座標）
+    """
     with open(log_file_path, 'a', encoding='utf-8') as f:
         f.write(f'{timestamp:.6f}\t{event_type}\t{event_data}\n')
-        f.flush()
+        f.flush()  # 即時寫入磁碟
 
 def on_key_press(key):
     timestamp = time.perf_counter() - start_time

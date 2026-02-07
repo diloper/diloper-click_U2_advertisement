@@ -1,7 +1,7 @@
 #!/bin/bash
 
-folder="./WINDOWS-VHV9I1A/CHTVS80/"
-
+# folder="./WINDOWS-VHV9I1A/CHTVS80/"
+folder=$1
 # 建立或清空合併檔案
 > "$folder"/merged_file.txt
 > "$folder"/merged_sorted.txt

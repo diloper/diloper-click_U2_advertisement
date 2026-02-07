@@ -1,3 +1,18 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Caps Lock 觸發全螢幕截圖工具
+
+功能說明：
+1. 監控 Caps Lock 鍵狀態
+2. 當 Caps Lock 開啟時顯示半透明全螢幕覆蓋
+3. 按住空格鍵並拖曳滑鼠可截取指定區域
+4. 自動轉換為 YOLO 格式標註檔案
+5. 支援 DPI 感知以獲得正確的螢幕解析度
+
+作者：Train-and-Deploy-YOLO-Models
+"""
+
 import tkinter as tk
 import threading
 import time
@@ -6,21 +21,42 @@ import ctypes
 from PIL import ImageGrab
 import os
 import socket
-start_x, start_y = None, None
-is_space_pressed = False
+
+# 全域變數
+start_x, start_y = None, None  # 滑鼠起始和結束位置
+is_space_pressed = False  # 空格鍵按下狀態
 
 class CapsLockFullscreenApp:
+    """
+    Caps Lock 觸發的全螢幕截圖應用程式
+    
+    功能：
+    - 監控 Caps Lock 狀態
+    - 提供全螢幕半透明覆蓋
+    - 支援拖曳截圖
+    - 自動轉換為 YOLO 格式
+    """
+    
     def __init__(self):
-        # 在 Tkinter 主程式初始化前，呼叫 Windows API 讓你的程式成為 DPI-aware。
-        # 這樣 winfo_screenwidth() 和 winfo_screenheight() 就會回傳真實解析度：
+        """
+        初始化應用程式
+        
+        設定：
+        - DPI 感知以獲得正確的螢幕解析度
+        - 創建全螢幕透明視窗
+        - 綁定鍵盤和滑鼠事件
+        """
+        # 在 Tkinter 主程式初始化前，呼叫 Windows API 讓程式成為 DPI-aware
+        # 這樣 winfo_screenwidth() 和 winfo_screenheight() 就會回傳真實解析度
         try:
             ctypes.windll.shcore.SetProcessDpiAwareness(2)  # Windows 8.1 以上
         except AttributeError:
             ctypes.windll.user32.SetProcessDPIAware()       # Windows 7/8
+            
         self.root = tk.Tk()
         self.hostname = socket.gethostname()
         print(f"主機名稱: {self.hostname}")
-        self.root.overrideredirect(True)
+        self.root.overrideredirect(True)  # 移除視窗邊框
         self.window_width = self.root.winfo_screenwidth()
         self.window_height = self.root.winfo_screenheight()
 

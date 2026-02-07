@@ -41,4 +41,19 @@ for file in "$folder"/G*; do
 done
 
 #壓縮
-zip -r data.zip ${folder1} ${folder2} classes.txt
+if command -v zip >/dev/null 2>&1; then
+    echo "zip is available"
+	zip -r data.zip ${folder1} ${folder2} classes.txt
+else
+    echo "zip is NOT available"
+fi
+
+if command -v tar >/dev/null 2>&1; then
+    echo "tar is available"
+	tar -czf dataa.zip ${folder1} ${folder2} classes.txt
+else
+    echo "tar is NOT available"
+fi
+sleep 5
+
+

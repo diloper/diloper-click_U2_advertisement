@@ -1,3 +1,18 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Caps Lock 觸發的全螢幕截圖與 YOLO 標註工具
+
+功能說明：
+1. 監控 Caps Lock 鍵狀態來切換截圖模式
+2. 使用 tkinter 創建全螢幕透明覆蓋視窗
+3. 拖曳滑鼠截取指定區域並自動產生 YOLO 格式標註
+4. 自動將視窗最小化以避免干擾截圖
+5. 支援切換輸入法為英文以確保快捷鍵正常運作
+
+作者：Train-and-Deploy-YOLO-Models
+"""
+
 import tkinter as tk
 from PIL import Image, ImageTk, ImageDraw ,ImageGrab
 import win32api
@@ -9,6 +24,8 @@ import keyboard
 import threading
 import time
 import pyautogui
+
+# 獲取螢幕解析度
 width, height = pyautogui.size()
 print(width, height)
 

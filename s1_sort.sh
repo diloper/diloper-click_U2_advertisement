@@ -1,7 +1,7 @@
 #!/bin/bash
 #There is only one file YOLO txt, no need to do merge
-folder="./WINDOWS-VHV9I1A/chtvspopup/"
-
+# folder="./WINDOWS-VHV9I1A/chtvspopup/"
+folder=$1
 
 # 遍歷指定目錄下所有副檔名為 .jpg 的檔案
 for file in "$folder"/*.jpg; do
