@@ -6,7 +6,8 @@
   "window_filter": {
     "enabled": true,
     "title_contains": "YouTube",
-    "description": "只在包含此文字的視窗標題時執行偵測"
+    "check_video_page": true,
+    "description": "只在包含此文字的視窗標題時執行偵測，check_video_page 為 true 時會檢查是否在 YouTube 影片頁面"
   },
   "target_classes": [
     "MMs_peanut",

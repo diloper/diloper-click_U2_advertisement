@@ -28,6 +28,7 @@ import traceback
 import signal
 import threading
 import json
+import re
 
 
 # 全局停止事件，用於安全地終止程式
@@ -79,6 +80,102 @@ def get_active_window_title():
     user32.GetWindowTextW(hwnd, buff, length + 1)
     return buff.value
 
+def get_chrome_url():
+    """
+    嘗試取得 Chrome 瀏覽器當前分頁的 URL
+    
+    返回：
+        str: URL 字串，若無法取得則返回 None
+    """
+    try:
+        # 嘗試使用 pywinauto 取得地址欄 URL
+        from pywinauto import Application
+        import pywinauto.keyboard as keyboard
+        
+        # 取得當前活動視窗
+        hwnd = ctypes.windll.user32.GetForegroundWindow()
+        
+        # 使用 pywinauto 連接到視窗
+        app = Application(backend="uia").connect(handle=hwnd)
+        window = app.window(handle=hwnd)
+        
+        # 查找地址欄（Chrome 的地址欄通常是 Edit 控件）
+        try:
+            # 嘗試不同的方式找到地址欄
+            edit_controls = window.descendants(control_type="Edit")
+            for edit in edit_controls:
+                # Chrome 的地址欄通常叫 "Address and search bar" 或類似名稱
+                if "address" in edit.window_text().lower() or edit.is_visible():
+                    url = edit.window_text()
+                    if url and ("http://" in url or "https://" in url or "youtube.com" in url):
+                        return url
+        except:
+            pass
+            
+    except ImportError:
+        pass
+    except Exception:
+        pass
+    
+    return None
+
+def is_youtube_video_page(title=None, url=None):
+    """
+    判斷當前是否在 YouTube 影片頁面（排除 Shorts）
+    
+    參數：
+        title: 視窗標題
+        url: 瀏覽器 URL（可選）
+    
+    返回：
+        bool: 如果在 YouTube 影片頁面則返回 True，Shorts 返回 False
+    """
+    # 如果有 URL，優先使用 URL 判斷
+    if url:
+        # 排除 Shorts
+        if "youtube.com/shorts" in url:
+            return False
+        
+        # 檢查是否為 YouTube 一般影片頁面
+        if "youtube.com/watch" in url or "youtu.be/" in url:
+            return True
+        return False
+    
+    # 使用視窗標題判斷（備用方案）
+    if not title:
+        title = get_active_window_title()
+    
+    # YouTube 影片頁面的標題格式通常是 "影片標題 - YouTube"
+    # 排除首頁、搜尋頁等（這些通常只是 "YouTube" 或 "Search - YouTube"）
+    if "YouTube" not in title:
+        return False
+    
+    # 排除非影片頁面
+    excluded_patterns = [
+        r"^YouTube$",  # 只有 YouTube（首頁）
+        r"^YouTube - ",  # YouTube 開頭但沒有影片標題
+        r"- Search - YouTube",  # 搜尋頁面
+        r"Subscriptions - YouTube",  # 訂閱頁面
+        r"History - YouTube",  # 歷史記錄
+        r"Library - YouTube",  # 媒體庫
+        r"Trending - YouTube",  # 發燒影片
+        r"#shorts",  # Shorts 標籤
+        r"Shorts - YouTube",  # Shorts 頁面
+    ]
+    
+    for pattern in excluded_patterns:
+        if re.search(pattern, title):
+            return False
+    
+    # 如果標題符合 "標題 - YouTube" 格式且沒有被排除，認為是影片頁面
+    if " - YouTube" in title and title != " - YouTube":
+        # 確保標題中在 YouTube 之前有內容
+        before_youtube = title.split(" - YouTube")[0].strip()
+        if before_youtube and len(before_youtube) > 2:
+            return True
+    
+    return False
+
 # 載入 YOLO 模型（請確保模型檔案路徑正確）
 model = YOLO('my_model.pt')
 
@@ -120,7 +217,7 @@ def get_default_config():
     """
     return {
         "model": {"path": "my_model.pt", "confidence_threshold": 0.7},
-        "window_filter": {"enabled": True, "title_contains": "YouTube"},
+        "window_filter": {"enabled": True, "title_contains": "YouTube", "check_video_page": True},
         "target_classes": ["MMs_peanut", "airheads"],
         "actions": {
             "MMs_peanut": {"action_type": "click", "move_mouse": True, "save_screenshot": True}
@@ -146,6 +243,17 @@ def should_process_window(config):
     
     title = get_active_window_title()
     title_contains = window_filter.get('title_contains', '')
+    
+    # 如果設定要求 YouTube 視窗
+    if title_contains == "YouTube":
+        # 檢查是否為 YouTube 影片頁面
+        check_video_page = window_filter.get('check_video_page', True)
+        if check_video_page:
+            # 嘗試獲取 URL 進行更精確的判斷
+            url = get_chrome_url()
+            return is_youtube_video_page(title, url)
+    
+    # 一般的標題包含檢查
     return title_contains in title
 
 def check_all_classes_detected(detected_names, target_classes):
