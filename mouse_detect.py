@@ -127,7 +127,7 @@ def get_default_config():
         },
         "detection": {"require_all_classes": True},
         "timing": {"scan_interval": 1.0, "mouse_move_duration": 0},
-        "output": {"debug_folder_name": "debug", "save_yolo_format": True, "save_variables_log": True}
+        "output": {"debug_folder_name": "debug", "save_yolo_format": True, "save_variables_log": True, "max_folder_size_mb": 50}
     }
 
 def should_process_window(config):
@@ -242,6 +242,72 @@ def is_mouse_at_position(target_pos, threshold=5):
     current_pos = pyautogui.position()
     return abs(current_pos[0] - target_pos[0]) <= threshold and abs(current_pos[1] - target_pos[1]) <= threshold
 
+def cleanup_old_files(folder_path, max_size_mb=50):
+    """
+    清理資料夾中的舊檔案，確保資料夾大小不超過指定限制
+    
+    參數：
+        folder_path: 要清理的資料夾路徑
+        max_size_mb: 資料夾最大容量（MB），預設 50MB
+    
+    功能：
+        當資料夾大小超過限制時，按檔案修改時間從舊到新依序刪除，
+        直到資料夾大小小於設定值
+    """
+    if not os.path.exists(folder_path):
+        return
+    
+    max_size_bytes = max_size_mb * 1024 * 1024
+    
+    # 計算資料夾總大小
+    def get_folder_size(path):
+        total_size = 0
+        for dirpath, dirnames, filenames in os.walk(path):
+            for filename in filenames:
+                filepath = os.path.join(dirpath, filename)
+                try:
+                    total_size += os.path.getsize(filepath)
+                except (OSError, FileNotFoundError):
+                    pass
+        return total_size
+    
+    current_size = get_folder_size(folder_path)
+    
+    # 如果未超過限制，直接返回
+    if current_size <= max_size_bytes:
+        return
+    
+    print(f"Debug 資料夾大小 {current_size / 1024 / 1024:.2f} MB 超過限制 {max_size_mb} MB，開始清理舊檔案...")
+    
+    # 收集所有檔案及其修改時間
+    files_with_mtime = []
+    for dirpath, dirnames, filenames in os.walk(folder_path):
+        for filename in filenames:
+            filepath = os.path.join(dirpath, filename)
+            try:
+                mtime = os.path.getmtime(filepath)
+                size = os.path.getsize(filepath)
+                files_with_mtime.append((filepath, mtime, size))
+            except (OSError, FileNotFoundError):
+                pass
+    
+    # 按修改時間排序（從舊到新）
+    files_with_mtime.sort(key=lambda x: x[1])
+    
+    # 刪除舊檔案直到大小符合限制
+    deleted_count = 0
+    for filepath, mtime, size in files_with_mtime:
+        if current_size <= max_size_bytes:
+            break
+        try:
+            os.remove(filepath)
+            current_size -= size
+            deleted_count += 1
+        except (OSError, FileNotFoundError):
+            pass
+    
+    print(f"已刪除 {deleted_count} 個舊檔案，當前資料夾大小 {current_size / 1024 / 1024:.2f} MB")
+
 # 註冊訊號處理器，處理 Ctrl+C 和終止訊號
 signal.signal(signal.SIGINT, signal_handler)
 signal.signal(signal.SIGTERM, signal_handler)
@@ -269,6 +335,10 @@ def main():
     debug_folder_name = config.get('output', {}).get('debug_folder_name', 'debug')
     debug_folder = os.path.join(hostname, debug_folder_name)
     os.makedirs(debug_folder, exist_ok=True)
+    
+    # 清理舊檔案，確保資料夾大小不超過 50MB
+    max_folder_size = config.get('output', {}).get('max_folder_size_mb', 50)
+    cleanup_old_files(debug_folder, max_folder_size)
 
     # 取得螢幕解析度
     screen_width, screen_height = pyautogui.size()

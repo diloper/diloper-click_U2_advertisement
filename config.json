@@ -39,6 +39,7 @@
     "debug_folder_name": "debug",
     "save_yolo_format": true,
     "save_variables_log": true,
-    "description": "輸出設定，包含除錯資料夾名稱和記錄選項"
+    "max_folder_size_mb": 50,
+    "description": "輸出設定，包含除錯資料夾名稱、記錄選項和資料夾大小限制(MB)"
   }
 }
