@@ -13,6 +13,9 @@ mouse_detect 系統托盤包裝程式
 """
 
 import threading
+import os
+import socket
+import subprocess
 from pystray import Icon, Menu, MenuItem
 from PIL import Image, ImageDraw
 import mouse_detect  # 你的模組
@@ -28,6 +31,39 @@ def create_image():
     dc = ImageDraw.Draw(image)
     dc.rectangle((16, 16, 48, 48), fill='blue')
     return image
+
+def get_debug_folder():
+    """
+    取得 debug_folder 路徑
+    使用與 mouse_detect 相同的邏輯
+    
+    返回：
+        str: debug_folder 的完整路徑
+    """
+    config = mouse_detect.load_config()
+    hostname = socket.gethostname()
+    debug_folder_name = config.get('output', {}).get('debug_folder_name', 'debug')
+    return os.path.join(hostname, debug_folder_name)
+
+def open_debug_folder(icon, item):
+    """
+    打開 debug_folder 文件夾
+    """
+    debug_folder = get_debug_folder()
+    
+    # 如果文件夾不存在，先創建它
+    if not os.path.exists(debug_folder):
+        os.makedirs(debug_folder, exist_ok=True)
+    
+    # 在 Windows 上使用資源管理器打開文件夾
+    try:
+        os.startfile(debug_folder)
+    except AttributeError:
+        # 如果不是 Windows，使用其他方法
+        try:
+            subprocess.Popen(['xdg-open', debug_folder])
+        except:
+            subprocess.Popen(['open', debug_folder])  # macOS
 
 def on_quit(icon, item):
     """
@@ -50,7 +86,10 @@ def run_icon():
         "mouse_detect",
         create_image(),
         "mouse_detect 程式",
-        menu=Menu(MenuItem("退出", on_quit))
+        menu=Menu(
+            MenuItem("打開 Debug 文件夾", open_debug_folder),
+            MenuItem("退出", on_quit)
+        )
     )
     icon.run()
 
